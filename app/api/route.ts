@@ -1,6 +1,6 @@
 import { verification } from "./verification"
 import { env } from "cloudflare:workers"
-import { first, second, third } from "../shared"
+import { first, second, third, fourth } from "../shared"
 declare global {
   namespace Cloudflare {
     interface Env {
@@ -63,16 +63,18 @@ export async function POST(req: Request) {
     }
     // Add later chapters to existing libraries without overwriting edits or run snapshots.
     if (action === "read") {
-      await sql(
-        `INSERT OR IGNORE INTO surveys(id,data)
-         SELECT ?,? WHERE NOT EXISTS (
-           SELECT 1 FROM surveys WHERE json_extract(data,'$.template')=?
-           OR (json_extract(data,'$.chapter')=? AND json_extract(data,'$.qs')=json(?))
-         )`,
-        third.template, JSON.stringify(third), third.template, third.chapter, JSON.stringify(third.qs),
-      ).run()
+      for (const survey of [third, fourth]) {
+        await sql(
+          `INSERT OR IGNORE INTO surveys(id,data)
+           SELECT ?,? WHERE NOT EXISTS (
+             SELECT 1 FROM surveys WHERE json_extract(data,'$.template')=?
+             OR (json_extract(data,'$.chapter')=? AND json_extract(data,'$.qs')=json(?))
+           )`,
+          survey.template, JSON.stringify(survey), survey.template, survey.chapter, JSON.stringify(survey.qs),
+        ).run()
+      }
+      return send({ dashboard: true })
     }
-    if (action === "read") return send({ dashboard: true })
     const surveys = (await db.prepare("SELECT * FROM surveys ORDER BY rowid").all<any>()).results
     const groups = (await db.prepare("SELECT * FROM audiences ORDER BY created DESC,rowid DESC").all())
       .results

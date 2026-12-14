@@ -41,3 +41,22 @@ export const third = {
     }
   ]
 }
+
+export const fourth = {
+  template: "smitaa-chapter-4",
+  chapter: "Chapter 4",
+  title: first.title,
+  prompt: first.prompt,
+  qs: [
+    {
+      title: "How AI remembers information",
+      body: "AI assistants can appear to remember information through three different mechanisms — knowledge acquired during training, preferences saved in application memory, and information available in the current context window.",
+      a: "I already knew this and was consciously aware of it."
+    },
+    {
+      title: "The limitations of the context window",
+      body: "Even when earlier messages are visible in a conversation, AI may overlook, summarise or lose access to important details. Restating critical information, highlighting the latest changes and starting a fresh conversation with a verified summary can improve the reliability of its answers.",
+      a: "I already knew this and was consciously aware of it."
+    }
+  ]
+}
