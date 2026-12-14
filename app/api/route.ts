@@ -1,6 +1,6 @@
 import { verification } from "./verification"
 import { env } from "cloudflare:workers"
-import { first, second, third, fourth } from "../shared"
+import { first, second, third, fourth, fifth } from "../shared"
 declare global {
   namespace Cloudflare {
     interface Env {
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     }
     // Add later chapters to existing libraries without overwriting edits or run snapshots.
     if (action === "read") {
-      for (const survey of [third, fourth]) {
+      for (const survey of [third, fourth, fifth]) {
         await sql(
           `INSERT OR IGNORE INTO surveys(id,data)
            SELECT ?,? WHERE NOT EXISTS (

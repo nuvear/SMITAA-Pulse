@@ -60,3 +60,22 @@ export const fourth = {
     }
   ]
 }
+
+export const fifth = {
+  template: "smitaa-chapter-5",
+  chapter: "Chapter 5",
+  title: first.title,
+  prompt: first.prompt,
+  qs: [
+    {
+      title: "The importance of asking well",
+      body: "The quality of an AI response depends partly on how clearly we communicate our requirements. Using the CRAFT framework (Context, Role, Ask, Format and Tone), or asking AI to interview us before answering, can help produce more relevant and useful responses.",
+      a: "I already knew this and was consciously aware of it."
+    },
+    {
+      title: "Preserving uncertainty and verifying answers",
+      body: "Even with a well-written prompt, AI can make assumptions, turn suggestions into decisions or create commitments that nobody made. We should explicitly ask AI to preserve uncertainty, verify important claims against reliable evidence and take responsibility for the final output.",
+      a: "I already knew this and was consciously aware of it."
+    }
+  ]
+}
