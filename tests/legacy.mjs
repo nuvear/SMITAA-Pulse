@@ -73,7 +73,7 @@ db.prepare("INSERT INTO votes VALUES(?,?,?)").run("2", "old", "[0,2]")
 await call("read")
 await call("read")
 const r = await call("history", null, { data: { results: true } })
-assert.equal(r.surveys.length, 2)
+assert.equal(r.surveys.length, 3)
 assert.equal(r.list.length, 2)
 assert.deepEqual(r.list[0].counts, [
   [1, 0, 0],

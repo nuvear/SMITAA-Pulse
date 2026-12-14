@@ -1,6 +1,6 @@
 import { verification } from "./verification"
 import { env } from "cloudflare:workers"
-import { first, second } from "../shared"
+import { first, second, third } from "../shared"
 declare global {
   namespace Cloudflare {
     interface Env {
@@ -59,6 +59,17 @@ export async function POST(req: Request) {
        ) WHERE NOT EXISTS(SELECT 1 FROM surveys)`,
         JSON.stringify(first),
         JSON.stringify(second),
+      ).run()
+    }
+    // Add later chapters to existing libraries without overwriting edits or run snapshots.
+    if (action === "read") {
+      await sql(
+        `INSERT OR IGNORE INTO surveys(id,data)
+         SELECT ?,? WHERE NOT EXISTS (
+           SELECT 1 FROM surveys WHERE json_extract(data,'$.template')=?
+           OR (json_extract(data,'$.chapter')=? AND json_extract(data,'$.qs')=json(?))
+         )`,
+        third.template, JSON.stringify(third), third.template, third.chapter, JSON.stringify(third.qs),
       ).run()
     }
     if (action === "read") return send({ dashboard: true })

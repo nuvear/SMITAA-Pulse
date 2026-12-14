@@ -22,3 +22,22 @@ export const second = {
   ],
   takeaway: "How did the AI arrive at this answer, and what would convince me that it is correct?"
 }
+
+export const third = {
+  template: "smitaa-chapter-3",
+  chapter: "Chapter 3",
+  title: first.title,
+  prompt: first.prompt,
+  qs: [
+    {
+      title: "The human contribution behind AI",
+      body: "AI models learn from vast amounts of data during pre-training. During post-training, human trainers, including subject matter experts, demonstrate good answers, compare alternative responses and provide feedback to improve AI behaviour.",
+      a: "I already knew this and was consciously aware of it."
+    },
+    {
+      title: "The limitations of AI knowledge",
+      body: "AI's knowledge can be outdated, incomplete or inaccurate. Even information that existed before its knowledge cutoff may be missing. Before relying on an answer, we should consider whether the information could have changed, how widely it was available and the consequences of being wrong.",
+      a: "I already knew this and was consciously aware of it."
+    }
+  ]
+}
