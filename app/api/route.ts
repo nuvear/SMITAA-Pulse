@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers'
-import {first} from '../shared'
+import {first,second} from '../shared'
 declare global {namespace Cloudflare {interface Env {DB:D1Database;PRESENTER_EMAIL?:string}}}
 export const dynamic="force-dynamic"
 const send=(data:any,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}})
@@ -14,14 +14,27 @@ export async function POST(req:Request){
  const key=crypto.randomUUID()
  await sql("INSERT INTO sessions(id,data,created) SELECT ?,?,?"+(initial?" WHERE NOT EXISTS(SELECT 1 FROM sessions)":""),key,JSON.stringify(d),Date.now()).run()
  return key}
- if(action==="history")return send({list:(await db.prepare("SELECT id,data,state,created,(SELECT count(*) FROM votes WHERE session=s.id) n FROM sessions s ORDER BY created DESC").all()).results.map((r:any)=>({...r,data:JSON.parse(r.data)}))})
+ if(action==="history")return send({list:(await db.prepare("SELECT id,data,state,created,(SELECT count(*) FROM votes WHERE session=s.id) n FROM sessions s ORDER BY created DESC, rowid DESC").all()).results.map((r:any)=>({...r,data:JSON.parse(r.data)}))})
  let key=id
  if(action==="create"){
  const ok=(s:any)=>typeof s==="string"&&s.trim()&&s.length<=1000
  if(!ok(data?.chapter)||!ok(data.title)||!ok(data.prompt)||!Array.isArray(data.qs)||!data.qs.length||data.qs.length>12||!data.qs.every((q:any)=>ok(q.title)&&ok(q.body)&&ok(q.a)))return send({error:"Please complete all fields."},400)
  key=await create(data)
  }
- if(!key&&!join){await create(first,true);key=(await db.prepare("SELECT id FROM sessions ORDER BY created DESC LIMIT 1").first<any>()).id}
+ if (!key && !join) {
+   await create(first, true)
+   // Seed once for both existing and new presenters. Keep each session's QR link and votes.
+   await sql(
+     `INSERT INTO sessions(id,data,created)
+      SELECT ?,?,? WHERE NOT EXISTS (
+        SELECT 1 FROM sessions WHERE json_extract(data, '$.template') = ?
+      )`,
+     crypto.randomUUID(), JSON.stringify(second), Date.now(), second.template
+   ).run()
+   key = await db.prepare(
+     "SELECT id FROM sessions ORDER BY (state='live') DESC, created DESC, rowid DESC LIMIT 1"
+   ).first("id")
+ }
  if(!key||typeof key!=="string")return send({error:"Invalid survey link."},404)
  if(action==="start"||action==="close"){
  await sql("UPDATE sessions SET state=? WHERE id=? AND state=?",action==="start"?"live":"closed",key,action==="start"?"ready":"live").run()}

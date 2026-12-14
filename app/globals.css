@@ -2,3 +2,20 @@
 @media(max-width:900px){main{gap:3%;grid-template-columns:1.45fr 1fr}details,article{padding:20px}.intro{font-size:1.05rem}.row{gap:12px}h2{font-size:1.18rem}}
 @media(max-width:730px){nav{height:66px}nav strong{font-size:1rem}nav button{font-size:.85rem;padding:0 10px;gap:5px}nav i{width:32px;height:32px}.square{width:36px}main{display:flex;flex-direction:column;gap:25px;margin:28px auto}section,.panel{width:100%}.panel{max-width:430px;margin:auto}.art{padding:22px 0}.qr{width:58%;margin:17px auto}.top{flex-wrap:wrap;gap:12px}.intro{margin-bottom:20px}.bar>div{font-size:.88rem}.phone article{padding:18px}.row i{width:42px;height:42px}.phone .primary{margin-bottom:32px}}
 .large a{display:block;text-align:center;margin-bottom:10px;color:var(--blue)}.large{width:min(90vw,70vh)}
+.results blockquote {
+  margin: 24px 0 0;
+  background: #e9efff;
+  border-left: 5px solid var(--blue);
+  border-radius: 0 15px 15px 0;
+  padding: 18px 24px;
+  font: 750 clamp(1.15rem, 2vw, 1.65rem)/1.35 "Manrope Variable", sans-serif;
+  letter-spacing: -.025em;
+}
+@media(min-width:1000px) and (max-height:900px){
+  main.results {margin:22px auto}
+  .results h1 {font-size:2.5rem;margin:8px 0}
+  .results .intro {margin-bottom:14px}
+  .results .bar {margin-top:16px}
+  .results article {padding:20px}
+  .results blockquote {margin-top:16px}
+}

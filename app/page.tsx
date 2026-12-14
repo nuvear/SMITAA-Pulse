@@ -29,7 +29,7 @@ export default function Page(){
  useEffect(()=>{if(!s||s.login||s.done||s.state==="closed"||busy||(!s.join&&s.state==="ready"))return
  let timer=setTimeout(()=>call(s.join?"join":"read",s.id,null,true),2500);return()=>clearTimeout(timer)},[s,busy,err,ans])
  useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal])
- const d:typeof first=s?.data, live=s?.state==="live",closed=s?.state==="closed",host=s&&!s.join&&!s.login,url=host?location.origin+"/?join="+s.id:""
+ const d:typeof first & {takeaway?:string}=s?.data, live=s?.state==="live",closed=s?.state==="closed",host=s&&!s.join&&!s.login,url=host?location.origin+"/?join="+s.id:""
  const newForm=()=>{form({...first,chapter:"",qs:[{...blank}]});open("New survey")}
  const count=<span className="count"><Users size={19}/>{s?.n} response{s?.n===1?"":"s"}</span>
  const qr=<QRCodeSVG value={url} level="M" size={400} fgColor="#10182d" />
@@ -46,6 +46,7 @@ export default function Page(){
  const heading=<><i><Icon/></i><div><small>Question {i+1}</small><h2>{q.title}</h2></div></>
  const choices=options(q.a).map((a,j)=><button key={j} disabled={host} aria-pressed={ans[i]===j} onClick={()=>{let ar=[...ans];ar[i]=j;answer(ar)}}><b>{"ABC"[j]}</b>{a}</button>)
  return closed?<article key={i}><div className="row">{heading}</div>{outcomes.map((label,j)=>{let n=s.counts[i][j],pct=s.n?Math.round(n*100/s.n):0;return <div className={"bar color"+j} key={j}><div><b>{"ABC"[j]}</b>{label}<strong>{pct}%</strong> ({n})</div><aside><div style={{width:pct+"%"}}/></aside></div>})}</article>:s.join?<article key={i}><div className="row">{heading}</div><p>{q.body}</p>{choices}</article>:<details key={s.id+i}><summary><div className="row">{heading}<ChevronDown/></div><p>{q.body}</p></summary>{choices}</details>})}</div>
+ {closed && d.takeaway && <blockquote><small>Chapter takeaway</small>{d.takeaway}</blockquote>}
  {s.join?<button className="primary" disabled={busy||!d.qs.every((_,i)=>ans[i]!=null)} onClick={()=>call("vote")}>Submit response</button>:closed?<div className="actions"><button onClick={()=>call("create",undefined,d)} disabled={busy}><RotateCcw/>Run again</button><button onClick={newForm}><Plus/>New survey</button></div>:null}
  </section>
  {host&&!closed&&<aside className="panel"><div className="art"><svg className="waves" viewBox="0 0 400 500" preserveAspectRatio="none">{Array.from({length:38},(_,i)=><path key={i} d={`M-10 ${235+i*5} C110 ${260+i*7} 240 ${520-i*4} 420 ${235+i*6}`}/>)}</svg>
