@@ -1,0 +1,41 @@
+import {env} from 'cloudflare:workers'
+import {first} from '../shared'
+declare global {namespace Cloudflare {interface Env {DB:D1Database;PRESENTER_EMAIL?:string}}}
+export const dynamic="force-dynamic"
+const send=(data:any,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}})
+export async function POST(req:Request){
+ if(req.headers.get("x-pulse")!=="1")return send({},403)
+ const {action,id,data,voter,answers}=await req.json() as any
+ const db=env.DB, sql=(q:string,...args:any[])=>db.prepare(q).bind(...args)
+ const host=import.meta.env.DEV||!!env.PRESENTER_EMAIL&&req.headers.get("oai-authenticated-user-email")?.toLowerCase()===env.PRESENTER_EMAIL.toLowerCase()
+ const join=action==="join"||action==="vote"
+ if(!host&&!join)return send({login:true})
+ const create=async(d:any,initial=false)=>{
+ const key=crypto.randomUUID()
+ await sql("INSERT INTO sessions(id,data,created) SELECT ?,?,?"+(initial?" WHERE NOT EXISTS(SELECT 1 FROM sessions)":""),key,JSON.stringify(d),Date.now()).run()
+ return key}
+ if(action==="history")return send({list:(await db.prepare("SELECT id,data,state,created,(SELECT count(*) FROM votes WHERE session=s.id) n FROM sessions s ORDER BY created DESC").all()).results.map((r:any)=>({...r,data:JSON.parse(r.data)}))})
+ let key=id
+ if(action==="create"){
+ const ok=(s:any)=>typeof s==="string"&&s.trim()&&s.length<=1000
+ if(!ok(data?.chapter)||!ok(data.title)||!ok(data.prompt)||!Array.isArray(data.qs)||!data.qs.length||data.qs.length>12||!data.qs.every((q:any)=>ok(q.title)&&ok(q.body)&&ok(q.a)))return send({error:"Please complete all fields."},400)
+ key=await create(data)
+ }
+ if(!key&&!join){await create(first,true);key=(await db.prepare("SELECT id FROM sessions ORDER BY created DESC LIMIT 1").first<any>()).id}
+ if(!key||typeof key!=="string")return send({error:"Invalid survey link."},404)
+ if(action==="start"||action==="close"){
+ await sql("UPDATE sessions SET state=? WHERE id=? AND state=?",action==="start"?"live":"closed",key,action==="start"?"ready":"live").run()}
+ const row=await sql("SELECT * FROM sessions WHERE id=?",key).first<any>()
+ if(!row)return send({error:"Survey not found."},404)
+ const d=JSON.parse(row.data)
+ if(join){
+ if(!/^[a-f0-9-]{36}$/.test(voter))return send({},400)
+ if(action==="vote"){
+ if(!Array.isArray(answers)||answers.length!==d.qs.length||!answers.every((a:number)=>[0,1,2].includes(a)))return send({},400)
+ await sql("INSERT OR IGNORE INTO votes SELECT id,?,? FROM sessions WHERE id=? AND state='live'",voter,JSON.stringify(answers),key).run()}
+ return send({state:row.state,data:row.state==="live"?d:{chapter:d.chapter,title:d.title},done:!!await sql("SELECT 1 FROM votes WHERE session=? AND voter=?",key,voter).first()})}
+ const n=await sql("SELECT count(*) n FROM votes WHERE session=?",key).first("n")
+ const counts=d.qs.map(()=>[0,0,0])
+ if(row.state==="closed")for(const v of (await sql("SELECT answers,count(*) n FROM votes WHERE session=? GROUP BY answers",key).all<any>()).results)JSON.parse(v.answers).forEach((a:number,i:number)=>counts[i][a]+=v.n)
+ return send({...row,data:d,n,counts})
+}

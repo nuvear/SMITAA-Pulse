@@ -1,0 +1,4 @@
+export const first={chapter:"Chapter 1",title:"Audience reflection",prompt:"After listening to today's session, which of the following best describes your experience?",qs:[
+{title:"How AI learns",body:"AI can learn patterns from examples and apply them to new situations. However, a convincing prediction can still be incorrect.",a:"I already knew this and was consciously aware of it."},
+{title:"How to use AI responsibly",body:"The quality of an AI assistant's response depends on the model, the context provided, the available tools and the settings. I must verify its response before acting on it.",a:"I already knew this and consciously practised it."}]}
+export const options=(a:string)=>[a,"I knew this, but today's session made me more conscious of it.","I learnt this for the first time today."]
