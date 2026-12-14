@@ -65,3 +65,18 @@ assert.ok((await admin("sendCode",phone)).error)
 assert.ok((await admin("verifyCode",{code:sent.at(-1)})).error)
 assert.ok((await admin("history")).verify)
 console.log("PASS: editor, owner access, mock delivery, cooldown, replay, logout, expiry, attempts and partial failure")
+e.RESEND_API_KEY=undefined
+e.ADMIN_TEST_PIN=String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,"0")
+const before=sent.length
+for (const identifier of [email,phone]){
+ now+=61000
+ assert.equal((await admin("history")).testing,true)
+ assert.ok((await admin("sendCode",identifier,null,"other")).login)
+ assert.equal((await admin("sendCode",identifier)).sent,true)
+ assert.ok((await admin("verifyCode",{code:e.ADMIN_TEST_PIN})).accepted)
+ assert.ok((await admin("history")).list)
+ assert.ok((await admin("security")).testing)
+ await admin("logout")
+}
+assert.equal(sent.length,before)
+console.log("PASS: both test identifiers, owner restriction, zero delivery requests")

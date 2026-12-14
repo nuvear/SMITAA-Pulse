@@ -8,7 +8,7 @@ async function request(action:string,data?:any){
  if(!response.ok)throw Error("Please try again.")
  return await response.json() as any
 }
-export function SignIn({verify}:{verify:boolean}){
+export function SignIn({verify,testing}:{verify:boolean,testing:boolean}){
  const [identifier,setIdentifier]=useState(""),[code,setCode]=useState(""),[sent,setSent]=useState(false),[busy,setBusy]=useState(false),[err,setErr]=useState("")
  async function submit(check:boolean){
    setBusy(true);setErr("")
@@ -26,11 +26,13 @@ export function SignIn({verify}:{verify:boolean}){
  <a className="primary" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">Sign in with ChatGPT</a>
  <a className="student" href="/?join=live">Join as an attendee</a></>:
  <form onSubmit={e=>{e.preventDefault();submit(sent)}}>
- <p>{sent?"Use the same six-digit code from either message within five minutes.":"Enter your registered email or mobile number. We’ll send one code to both your email and phone."}</p>
- {sent?<label>Verification code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label>:<label>Email or mobile number<input required autoComplete="username" placeholder="Email or +65 mobile number" value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
+ {testing&&<small className="testMode">Test mode · Delivery off</small>}
+ <p>{testing?(sent?"Enter your four-digit test code. No email or SMS was sent.":"Enter your registered email or mobile number with country code. You’ll use your fixed test code on the next screen."):sent?"Use the same six-digit code from either message within five minutes.":"Enter your registered email or mobile number. We’ll send one code to both your email and phone."}</p>
+ {sent?<label>Verification code<input required inputMode="numeric" type={testing?"password":"text"} pattern={testing?"[0-9]{4}":"[0-9]{6}"} maxLength={testing?4:6} autoComplete={testing?"off":"one-time-code"} value={code} onChange={e=>setCode(e.target.value)}/></label>:<label>Email or mobile number<input required autoComplete="username" placeholder="Email or +65 mobile number" value={identifier} onChange={e=>setIdentifier(e.target.value)}/></label>}
  {err&&<p role="alert">{err}</p>}
- <button className="primary" disabled={busy}>{busy?"Please wait…":sent?"Verify and continue":"Send code"}</button>
- {sent&&<button type="button" disabled={busy} onClick={()=>submit(false)}>Resend code</button>}
+ <button className="primary" disabled={busy}>{busy?"Please wait…":sent?"Verify and continue":testing?"Continue":"Send code"}</button>
+ {sent&&testing&&<button type="button" onClick={()=>{setSent(false);setCode("");setErr("")}}>Change email or number</button>}
+ {sent&&!testing&&<button type="button" disabled={busy} onClick={()=>submit(false)}>Resend code</button>}
  <a className="student" href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">Use another account</a></form>}
  </article></main>
 }
@@ -73,7 +75,7 @@ export function Dashboard({show,edit,qr}:{show:(id:string)=>void,edit:(session?:
  <button className="primary" onClick={()=>edit()}><Plus/>New survey</button></div>
  {error&&<p role="alert">{error}</p>}
  {!sec?<p>Loading workspace…</p>:filter==="access"?<article className="settings">
- <h2>Admin verification</h2><p>{sec.configured?"Sign in with the presenter account, then verify with the same code sent to both channels.":"Your presenter account is active. One-time codes will be required once both delivery services are configured."}</p>
+ <h2>Admin verification</h2><p>{sec.testing?"Test mode is active. A four-digit test code follows presenter sign-in. Email and SMS delivery are off.":sec.configured?"Sign in with the presenter account, then verify with the same code sent to both channels.":"Your presenter account is active. One-time codes will be required once both delivery services are configured."}</p>
  {[[KeyRound,"Presenter sign-in","ChatGPT"],[Mail,"Email · Resend",sec.email?"Configured":"Setup required"],[Smartphone,"SMS · Twilio",sec.sms?"Configured":"Setup required"]].map(([Icon,name,value]:any)=><div className="service" key={name}><Icon/>{name}<b>{value}</b></div>)}
  {!sec.configured&&<details><summary>Delivery setup</summary><p>Configure the following private site environment variables and redeploy. Use an authorised email sender and an SMS sender enabled for Singapore.</p>
  <p><b>Email</b> · RESEND_API_KEY, RESEND_FROM</p><p><b>SMS</b> · TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM</p></details>}

@@ -77,7 +77,7 @@ export default function Page(){
  }
  return <><header><nav><strong><i><AudioLines/></i>SMITAA <em>Pulse</em></strong>{host&&<><button onClick={()=>showAdmin(!admin)}><History/>{admin?"Presenter":"Admin"}</button>{!admin&&<button className="sessionBtn" onClick={()=>call("history")}>Sessions</button>}<button className="square" title="Full screen" onClick={()=>full?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>error("Use your browser’s full screen command."))}>{full?<Minimize/>:<Maximize/>}</button></>}</nav></header>
  {err&&<button className="err" onClick={()=>s?error(""):location.reload()}>{err} · {s?"Dismiss":"Reload"}</button>}
- {!s?<center>Connecting…</center>:s.login||s.verify?<SignIn verify={!!s.verify}/>:host&&admin?<Dashboard
+ {!s?<center>Connecting…</center>:s.login||s.verify?<SignIn verify={!!s.verify} testing={!!s.testing}/>:host&&admin?<Dashboard
  show={id=>{showAdmin(false);call("read",id)}}
  qr={()=>open("Scan to join")}
  edit={(row,duplicate)=>{if(!row){newForm();return}

@@ -1,6 +1,7 @@
 declare global {
   namespace Cloudflare {
     interface Env {
+      ADMIN_TEST_PIN?:string
       ADMIN_EMAIL?:string
       ADMIN_MOBILE?:string
       RESEND_API_KEY?:string
@@ -42,7 +43,9 @@ export async function verification(req:Request,e:Cloudflare.Env,action:string,in
   const email=!!(e.ADMIN_EMAIL && e.RESEND_FROM && e.RESEND_API_KEY)
   const sms=!!(e.ADMIN_MOBILE && e.TWILIO_ACCOUNT_SID && e.TWILIO_AUTH_TOKEN && e.TWILIO_FROM)
   const configured=email && sms
-  const status={email,sms,configured}
+  const testing=!!(!configured && e.ADMIN_EMAIL && e.ADMIN_MOBILE && /^\d{4}$/.test(e.ADMIN_TEST_PIN||""))
+  const status={email,sms,configured,testing}
+  const mode=testing?"test":"delivery"
   function response(data:any,token?:string){
     const headers=new Headers({"Cache-Control":"private, no-store"})
     if(token!==undefined)headers.set("Set-Cookie",cookieName+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+(token?28800:0))
@@ -53,16 +56,16 @@ export async function verification(req:Request,e:Cloudflare.Env,action:string,in
   const now=Date.now()
   const sql=(q:string,...a:any[])=>e.DB.prepare(q).bind(...a)
   if(action==="logout"){
-    if(owner && raw)await sql("UPDATE admin_checks SET verified=NULL,digest=NULL WHERE owner=? AND (verified=? OR challenge=?)",owner,await digest(JSON.stringify([owner,e.ADMIN_EMAIL,e.ADMIN_MOBILE,raw])),await digest(raw)).run()
+    if(owner && raw)await sql("UPDATE admin_checks SET verified=NULL,digest=NULL WHERE owner=? AND (verified=? OR challenge=?)",owner,await digest(JSON.stringify([owner,mode,e.ADMIN_EMAIL,e.ADMIN_MOBILE,raw])),await digest(raw)).run()
     return response({signedOut:true},"")
   }
-  if(!configured){
+  if(!configured && !testing){
     if(action==="security")return response(status)
     if(action==="sendCode"||action==="verifyCode")return response({error:"Delivery setup is incomplete."})
     return null
   }
   if(!owner)return response({login:true})
-  const binding=await digest(JSON.stringify([owner,e.ADMIN_EMAIL,e.ADMIN_MOBILE,raw]))
+  const binding=await digest(JSON.stringify([owner,mode,e.ADMIN_EMAIL,e.ADMIN_MOBILE,raw]))
   const verified=raw && await sql("SELECT 1 FROM admin_checks WHERE owner=? AND verified=? AND expires>?",owner,binding,now).first()
   if(verified)return action==="security"?response(status):null
   const challenge=await digest(raw||"")
@@ -76,17 +79,17 @@ export async function verification(req:Request,e:Cloudflare.Env,action:string,in
       ON CONFLICT(owner) DO UPDATE SET challenge=excluded.challenge,issued=excluded.issued,attempts=0,digest=NULL
       WHERE admin_checks.issued<=? RETURNING owner`,owner,key,now,now-60000).first()
     if(!claimed)return response({verify:true,error:"Wait one minute between code requests."})
-    const code=codeValue()
-    if(!await deliver(e,code))return response({verify:true,error:"Both delivery services must accept the code. This code is invalid. Try again in a minute."})
+    const code=testing?e.ADMIN_TEST_PIN!:codeValue()
+    if(!testing && !await deliver(e,code))return response({verify:true,error:"Both delivery services must accept the code. This code is invalid. Try again in a minute."})
     await sql("UPDATE admin_checks SET digest=? WHERE owner=? AND challenge=?",await digest(token+":"+code),owner,key).run()
     return response({verify:true,sent:true},token)
   }
   if(action==="verifyCode"){
     const code=String(input?.code||"")
-    if(!raw || !/^\d{6}$/.test(code))return response({verify:true,error:"Enter the six-digit code in the same browser."})
+    if(!raw || !(testing?/^\d{4}$/:/^\d{6}$/).test(code))return response({verify:true,error:"Enter the code in the same browser."})
     const hash=await digest(raw+":"+code)
     const token=crypto.randomUUID()
-    const proof=await digest(JSON.stringify([owner,e.ADMIN_EMAIL,e.ADMIN_MOBILE,token]))
+    const proof=await digest(JSON.stringify([owner,mode,e.ADMIN_EMAIL,e.ADMIN_MOBILE,token]))
     const row=await sql(`UPDATE admin_checks SET attempts=attempts+1,
       verified=CASE WHEN digest=? THEN ? ELSE verified END,
       expires=CASE WHEN digest=? THEN ? ELSE expires END,
@@ -96,5 +99,5 @@ export async function verification(req:Request,e:Cloudflare.Env,action:string,in
     if(row?.verified===proof)return response({accepted:true},token)
     return response({verify:true,error:"Incorrect or expired code. Request another after five attempts."})
   }
-  return response({verify:true})
+  return response({verify:true,testing})
 }

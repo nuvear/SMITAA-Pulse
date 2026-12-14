@@ -66,3 +66,4 @@
  .entry{gap:12px}.tools{justify-content:start;min-width:0}.settings{overflow-wrap:anywhere}
  .adminhead button,.adminhead .primary{font-size:.9rem;padding:0 10px}
 }
+.testMode{display:inline-block;margin:16px 0 0;padding:9px 12px;background:#fff2cf;color:#744707;border-radius:8px}
