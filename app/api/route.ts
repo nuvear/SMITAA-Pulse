@@ -10,6 +10,19 @@ export async function POST(req:Request){
  const host=import.meta.env.DEV||!!env.PRESENTER_EMAIL&&req.headers.get("oai-authenticated-user-email")?.toLowerCase()===env.PRESENTER_EMAIL.toLowerCase()
  const join=action==="join"||action==="vote"
  if(!host&&!join)return send({login:true})
+ // A shared audience link follows only the current live survey. Votes always
+ // carry the exact session ID shown on the phone, even during a chapter change.
+ if (action === "join" && id === "live") {
+   if (typeof voter !== "string" || !/^[a-f0-9-]{36}$/.test(voter)) return send({},400)
+   const current = await sql(
+     `SELECT id, data, EXISTS(SELECT 1 FROM votes v WHERE v.session=s.id AND v.voter=?) AS done
+      FROM sessions s WHERE state='live' ORDER BY created DESC, rowid DESC LIMIT 1`, voter
+   ).first<{id:string,data:string,done:number}>()
+   if (!current) return send({state:"waiting"})
+   const {chapter,title,prompt,qs} = JSON.parse(current.data)
+   return send({id:current.id,state:"live",done:!!current.done,
+     data:current.done ? {chapter,title} : {chapter,title,prompt,qs}})
+ }
  const create=async(d:any,initial=false)=>{
  const key=crypto.randomUUID()
  await sql("INSERT INTO sessions(id,data,created) SELECT ?,?,?"+(initial?" WHERE NOT EXISTS(SELECT 1 FROM sessions)":""),key,JSON.stringify(d),Date.now()).run()
@@ -36,17 +49,25 @@ export async function POST(req:Request){
    ).first("id")
  }
  if(!key||typeof key!=="string")return send({error:"Invalid survey link."},404)
- if(action==="start"||action==="close"){
- await sql("UPDATE sessions SET state=? WHERE id=? AND state=?",action==="start"?"live":"closed",key,action==="start"?"ready":"live").run()}
+ if (action === "start") {
+   await sql(`UPDATE sessions SET state='live' WHERE id=? AND state='ready'
+     AND NOT EXISTS (SELECT 1 FROM sessions WHERE state='live')`, key).run()
+ }
+ if (action === "close") {
+   await sql("UPDATE sessions SET state='closed' WHERE id=? AND state='live'",key).run()
+ }
  const row=await sql("SELECT * FROM sessions WHERE id=?",key).first<any>()
  if(!row)return send({error:"Survey not found."},404)
+ if (action==="start" && row.state==="ready") {
+   return send({error:"Another survey is live. Open Sessions, select the live survey and close voting first."},409)
+ }
  const d=JSON.parse(row.data)
  if(join){
  if(!/^[a-f0-9-]{36}$/.test(voter))return send({},400)
  if(action==="vote"){
  if(!Array.isArray(answers)||answers.length!==d.qs.length||!answers.every((a:number)=>[0,1,2].includes(a)))return send({},400)
  await sql("INSERT OR IGNORE INTO votes SELECT id,?,? FROM sessions WHERE id=? AND state='live'",voter,JSON.stringify(answers),key).run()}
- return send({state:row.state,data:row.state==="live"?d:{chapter:d.chapter,title:d.title},done:!!await sql("SELECT 1 FROM votes WHERE session=? AND voter=?",key,voter).first()})}
+ return send({id:key,state:row.state,data:row.state==="live"?d:{chapter:d.chapter,title:d.title},done:!!await sql("SELECT 1 FROM votes WHERE session=? AND voter=?",key,voter).first()})}
  const n=await sql("SELECT count(*) n FROM votes WHERE session=?",key).first("n")
  const counts=d.qs.map(()=>[0,0,0])
  if(row.state==="closed")for(const v of (await sql("SELECT answers,count(*) n FROM votes WHERE session=? GROUP BY answers",key).all<any>()).results)JSON.parse(v.answers).forEach((a:number,i:number)=>counts[i][a]+=v.n)

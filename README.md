@@ -1,13 +1,13 @@
 # SMITAA Pulse
 
-Run live chapter reflections with a QR code. The presenter starts voting, monitors the response count, and closes voting to reveal a chart for each question. Attendees can join before the start. Each session has its own link and results.
+Run live chapter reflections with a QR code. The presenter starts voting, monitors the response count, and closes voting to reveal a chart for each question. Attendees can join before the start. All chapters use one audience link. Results are stored separately for each session.
 
 ## Present a session
 
 1. Open the site as the presenter. Use **Sessions** to select a survey or create one.
-2. Click the QR code to enlarge it, or use **Copy link**. Confirm that the site's audience settings allow attendees to open it before teaching.
-3. Choose **Start survey**. The attendee screen updates automatically.
-4. Choose **Show results** and confirm to close voting. **Run again** creates a separate session.
+2. Click the QR code to enlarge it, or use **Copy link**. Use **Download QR** to save it for slides. Attendees keep the same tab open throughout the class.
+3. Choose **Start survey**. The attendee screen updates automatically and waits after each submission.
+4. Choose **Show results** and confirm to close voting. Select the next chapter in **Sessions** and start it. Only one survey can be live. **Run again** creates a separate session.
 
 The three choices measure reinforcement, increased conscious awareness, and new knowledge. The app uses a browser identifier to limit repeat submissions per session. Switching browsers or clearing storage can allow another response.
 

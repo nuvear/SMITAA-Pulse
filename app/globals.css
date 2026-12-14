@@ -19,3 +19,11 @@
   .results article {padding:20px}
   .results blockquote {margin-top:16px}
 }
+.once{margin:6px 0 0;color:#374978;font-weight:500}
+.art .qr{margin-top:16px}
+.waiting{text-align:center;padding:42px 24px}
+.waiting i{margin:0 auto 20px}
+.waiting p{max-width:390px;margin:15px auto 0}
+.qrActions{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:14px}
+.qrActions a{margin:0}
+.large>svg{padding:0;display:block}
