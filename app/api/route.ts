@@ -1,3 +1,4 @@
+import {verification} from "./verification"
 import {env} from 'cloudflare:workers'
 import {first,second} from '../shared'
 declare global {namespace Cloudflare {interface Env {DB:D1Database;PRESENTER_EMAIL?:string}}}
@@ -10,6 +11,11 @@ export async function POST(req:Request){
  const host=import.meta.env.DEV||!!env.PRESENTER_EMAIL&&req.headers.get("oai-authenticated-user-email")?.toLowerCase()===env.PRESENTER_EMAIL.toLowerCase()
  const join=action==="join"||action==="vote"
  if(!host&&!join)return send({login:true})
+ if(!join){
+   const gate=await verification(req,env,action,data)
+   if(gate)return gate
+   if(action==="sendCode"||action==="verifyCode")return send({accepted:true})
+ }
  // A shared audience link follows only the current live survey. Votes always
  // carry the exact session ID shown on the phone, even during a chapter change.
  if (action === "join" && id === "live") {
@@ -29,10 +35,13 @@ export async function POST(req:Request){
  return key}
  if(action==="history")return send({list:(await db.prepare("SELECT id,data,state,created,(SELECT count(*) FROM votes WHERE session=s.id) n FROM sessions s ORDER BY created DESC, rowid DESC").all()).results.map((r:any)=>({...r,data:JSON.parse(r.data)}))})
  let key=id
- if(action==="create"){
+ if(action==="create"||action==="edit"){
  const ok=(s:any)=>typeof s==="string"&&s.trim()&&s.length<=1000
  if(!ok(data?.chapter)||!ok(data.title)||!ok(data.prompt)||!Array.isArray(data.qs)||!data.qs.length||data.qs.length>12||!data.qs.every((q:any)=>ok(q.title)&&ok(q.body)&&ok(q.a)))return send({error:"Please complete all fields."},400)
- key=await create(data)
+ if(action==="edit"){
+   const updated=await sql("UPDATE sessions SET data=? WHERE id=? AND state='ready' RETURNING id",JSON.stringify(data),id).first()
+   if(!updated)return send({error:"Only surveys that have not started can be edited."},409)
+ }else key=await create(data)
  }
  if (!key && !join) {
    await create(first, true)

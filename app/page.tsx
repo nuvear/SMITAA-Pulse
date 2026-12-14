@@ -2,11 +2,13 @@
 import {useState,useEffect,useRef} from "react"
 import {QRCodeSVG} from "qrcode.react"
 import {AudioLines,Maximize,Minimize,History,Plus,ChevronDown,BrainCircuit,ShieldCheck,Users,Copy,Check,Play,ChartColumn,RotateCcw,X,MessagesSquare,ScanLine,Radio,Trash2,Expand,Presentation} from "lucide-react"
+import {Dashboard,SignIn,exportResults} from "./admin-ui"
 import {first,options} from "./shared"
 const outcomes=["Reinforcement of existing knowledge","Increased conscious awareness","Acquisition of new knowledge"]
 const blank={title:"",body:"",a:first.qs[0].a}
 export default function Page(){
  const [s,set]=useState<any>(),[err,error]=useState(""),[modal,open]=useState(""),[list,history]=useState<any[]>([]),[edit,form]=useState(first),[ans,answer]=useState<number[]>([]),[copied,copy]=useState(false),[full,fs]=useState(false),[busy,lock]=useState(false)
+ const [admin,showAdmin]=useState(false),[editing,setEditing]=useState("")
  const seq=useRef(0),dialog=useRef<HTMLDialogElement>(null)
  async function call(action:string,id=s?.id,data?:any,poll=false){
  let t=++seq.current
@@ -26,15 +28,17 @@ export default function Page(){
      answer([])
      window.scrollTo(0,0)
    }
+   if(r.login||r.verify){open("");history([]);form(first)}
+   if(!poll&&["create","edit"].includes(action))showAdmin(false)
    set({...r,join})
    if(!poll)open("")
  }
  }catch(e:any){if(t===seq.current)error(e.message||"Connection lost. Please retry.")}
  finally{if(!poll)lock(false)}
  }
- useEffect(()=>{call(location.search.includes("join=")?"join":"read");const sync=()=>fs(!!document.fullscreenElement);document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[])
+ useEffect(()=>{showAdmin(location.pathname.replace(/\/$/,"")==="/admin");call(location.search.includes("join=")?"join":"read");const sync=()=>fs(!!document.fullscreenElement);document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync)},[])
  useEffect(()=>{
-   if (busy || s?.login) return
+   if (busy || s?.login || s?.verify || (admin&&!s?.join)) return
    const audience = new URLSearchParams(location.search).get("join")
    if (audience!=="live" && (!s || s.done || s.state==="closed" || (!audience && s.state==="ready"))) return
    let pending=false
@@ -54,13 +58,13 @@ export default function Page(){
      window.removeEventListener("online",refresh)
      window.removeEventListener("pageshow",refresh)
    }
- },[s,busy])
+ },[s,busy,admin])
  useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal])
- const d:typeof first & {takeaway?:string}=s?.data, live=s?.state==="live",closed=s?.state==="closed",host=s&&!s.join&&!s.login,url=host?location.origin+"/?join=live":""
- const newForm=()=>{form({...first,chapter:"",qs:[{...blank}]});open("New survey")}
+ const d:typeof first & {takeaway?:string}=s?.data, live=s?.state==="live",closed=s?.state==="closed",host=s&&!s.join&&!s.login&&!s.verify,url=host?location.origin+"/?join=live":""
+ const newForm=()=>{setEditing("");form({...first,chapter:"",qs:[{...blank}]});open("New survey")}
  const count=<span className="count"><Users size={19}/>{s?.n} response{s?.n===1?"":"s"}</span>
  const qr=<QRCodeSVG value={url} level="M" size={400} fgColor="#10182d" />
- function fields(obj:any,k:string,label:string,i=-1){return <label>{label}<textarea rows={k==="body"||k==="prompt"?3:1} required maxLength={1000} value={obj[k]} onChange={e=>{let a=structuredClone(edit);(i<0?a:a.qs[i] as any)[k]=e.target.value;form(a)}}/></label>}
+ function fields(obj:any,k:string,label:string,i=-1){return <label>{label}<textarea rows={k==="body"||k==="prompt"?3:1} required={k!=="takeaway"} maxLength={1000} value={obj[k]??""} onChange={e=>{let a=structuredClone(edit);(i<0?a:a.qs[i] as any)[k]=e.target.value;form(a)}}/></label>}
  function downloadQR(){
    const svg=dialog.current?.querySelector(":scope > svg")
    if(!svg)return
@@ -71,9 +75,13 @@ export default function Page(){
    a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),10000)
  }
- return <><header><nav><strong><i><AudioLines/></i>SMITAA <em>Pulse</em></strong>{host&&<><button onClick={()=>call("history")}><History/>Sessions</button><button className="square" title="Full screen" onClick={()=>full?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>error("Use your browser’s full screen command."))}>{full?<Minimize/>:<Maximize/>}</button></>}</nav></header>
+ return <><header><nav><strong><i><AudioLines/></i>SMITAA <em>Pulse</em></strong>{host&&<><button onClick={()=>showAdmin(!admin)}><History/>{admin?"Presenter":"Admin"}</button>{!admin&&<button className="sessionBtn" onClick={()=>call("history")}>Sessions</button>}<button className="square" title="Full screen" onClick={()=>full?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>error("Use your browser’s full screen command."))}>{full?<Minimize/>:<Maximize/>}</button></>}</nav></header>
  {err&&<button className="err" onClick={()=>s?error(""):location.reload()}>{err} · {s?"Dismiss":"Reload"}</button>}
- {!s?<center>Connecting…</center>:s.login?<center><Presentation/><h2>SMITAA Pulse</h2><p>Scan your presenter’s QR code to join a survey.</p><a href="/signin-with-chatgpt?return_to=/" target="_top">Presenter sign-in</a></center>:
+ {!s?<center>Connecting…</center>:s.login||s.verify?<SignIn verify={!!s.verify}/>:host&&admin?<Dashboard
+ show={id=>{showAdmin(false);call("read",id)}}
+ qr={()=>open("Scan to join")}
+ edit={(row,duplicate)=>{if(!row){newForm();return}
+ setEditing(duplicate?"":row.id);form(structuredClone(row.data));open(duplicate?"Duplicate survey":"Edit survey")}}/>:
  s.join==="live"&&(!live||s.done)?<main className="phone"><article className="waiting" aria-live="polite">
  <i>{s.done?<Check/>:<Radio/>}</i>
  <h2>{s.done?"Response recorded":closed?"Voting has closed":"You’re connected"}</h2>
@@ -90,7 +98,7 @@ export default function Page(){
  const choices=options(q.a).map((a,j)=><button key={j} disabled={host} aria-pressed={ans[i]===j} onClick={()=>{let ar=[...ans];ar[i]=j;answer(ar)}}><b>{"ABC"[j]}</b>{a}</button>)
  return closed?<article key={i}><div className="row">{heading}</div>{outcomes.map((label,j)=>{let n=s.counts[i][j],pct=s.n?Math.round(n*100/s.n):0;return <div className={"bar color"+j} key={j}><div><b>{"ABC"[j]}</b>{label}<strong>{pct}%</strong> ({n})</div><aside><div style={{width:pct+"%"}}/></aside></div>})}</article>:s.join?<article key={i}><div className="row">{heading}</div><p>{q.body}</p>{choices}</article>:<details key={s.id+i}><summary><div className="row">{heading}<ChevronDown/></div><p>{q.body}</p></summary>{choices}</details>})}</div>
  {closed && d.takeaway && <blockquote><small>Chapter takeaway</small>{d.takeaway}</blockquote>}
- {s.join?<button className="primary" disabled={busy||!d.qs.every((_,i)=>ans[i]!=null)} onClick={()=>call("vote")}>Submit response</button>:closed?<div className="actions"><button onClick={()=>call("create",undefined,d)} disabled={busy}><RotateCcw/>Run again</button><button onClick={newForm}><Plus/>New survey</button></div>:null}
+ {s.join?<button className="primary" disabled={busy||!d.qs.every((_,i)=>ans[i]!=null)} onClick={()=>call("vote")}>Submit response</button>:closed?<div className="actions"><button onClick={()=>exportResults(s)}>Export CSV</button><button onClick={()=>call("create",undefined,d)} disabled={busy}><RotateCcw/>Run again</button><button onClick={newForm}><Plus/>New survey</button></div>:null}
  </section>
  {host&&!closed&&<aside className="panel"><div className="art"><svg className="waves" viewBox="0 0 400 500" preserveAspectRatio="none">{Array.from({length:38},(_,i)=><path key={i} d={`M-10 ${235+i*5} C110 ${260+i*7} 240 ${520-i*4} 420 ${235+i*6}`}/>)}</svg>
  <h2>Scan to join</h2><p className="once">One scan for all chapters</p><button className="qr" title="Enlarge QR code" onClick={()=>open("Scan to join")}>{qr}<Expand/></button>
@@ -98,8 +106,8 @@ export default function Page(){
  <footer>{count}<button className="primary" disabled={busy} onClick={()=>live?open("Show results?"):call("start")}>{live?<><ChartColumn/>Show results</>:<><Play fill="currentColor"/>Start survey</>}</button></footer></aside>}
  </main>}
  <dialog ref={dialog} className={modal==="Scan to join"?"large":""} onCancel={()=>open("")}><div className="row"><h2>{modal}</h2><button className="square" aria-label="Close" onClick={()=>open("")}><X/></button></div>
- {modal==="Scan to join"?<><QRCodeSVG value={url} size={800} marginSize={4} level="M" fgColor="#10182d"/><div className="qrActions"><a href={url} target="_blank" rel="noopener">Open audience view</a><button onClick={downloadQR}>Download QR</button></div>{count}</>:modal==="Show results?"?<><p>This will close voting and display the results for {s.n} response{s.n===1?"":"s"}.</p><button className="primary" disabled={busy} onClick={()=>call("close")}>Close and show results</button></>:modal==="Sessions"?<><button className="primary" onClick={newForm}><Plus/>New survey</button>{list.map(r=><button key={r.id} className="item" onClick={()=>call("read",r.id)}>{r.data.chapter} · {r.data.title}<span>{new Date(r.created).toLocaleString()} · {r.state} · {r.n} responses</span></button>)}</>:modal==="New survey"?<form onSubmit={e=>{e.preventDefault();call("create",undefined,edit)}}>
- {fields(edit,"chapter","Chapter")}{fields(edit,"title","Survey title")}{fields(edit,"prompt","Prompt")}
+ {modal==="Scan to join"?<><QRCodeSVG value={url} size={800} marginSize={4} level="M" fgColor="#10182d"/><div className="qrActions"><a href={url} target="_blank" rel="noopener">Open audience view</a><button onClick={downloadQR}>Download QR</button></div>{!admin&&count}</>:modal==="Show results?"?<><p>This will close voting and display the results for {s.n} response{s.n===1?"":"s"}.</p><button className="primary" disabled={busy} onClick={()=>call("close")}>Close and show results</button></>:modal==="Sessions"?<><button className="primary" onClick={newForm}><Plus/>New survey</button>{list.map(r=><button key={r.id} className="item" onClick={()=>call("read",r.id)}>{r.data.chapter} · {r.data.title}<span>{new Date(r.created).toLocaleString()} · {r.state} · {r.n} responses</span></button>)}</>:["New survey","Edit survey","Duplicate survey"].includes(modal)?<form onSubmit={e=>{e.preventDefault();call(editing?"edit":"create",editing||undefined,edit)}}>
+ {fields(edit,"chapter","Chapter")}{fields(edit,"title","Survey title")}{fields(edit,"prompt","Prompt")}{fields(edit,"takeaway","Closing takeaway (optional)")}
  {edit.qs.map((q,i)=><fieldset key={i}><legend>Question {i+1}</legend>{fields(q,"title","Topic",i)}{fields(q,"body","Statement",i)}{fields(q,"a","Choice A",i)}<p>B. {options("")[1]}</p><p>C. {options("")[2]}</p>{edit.qs.length>1&&<button type="button" onClick={()=>form({...edit,qs:edit.qs.filter((_,j)=>j!==i)})}><Trash2/>Remove</button>}</fieldset>)}
- {edit.qs.length<12&&<button type="button" onClick={()=>form({...edit,qs:[...edit.qs,{...blank}]})}><Plus/>Add question</button>}<button className="primary" disabled={busy}>Create survey</button></form>:null}{err&&<p>{err}</p>}</dialog></>
+ {edit.qs.length<12&&<button type="button" onClick={()=>form({...edit,qs:[...edit.qs,{...blank}]})}><Plus/>Add question</button>}<button className="primary" disabled={busy}>{editing?"Save changes":"Create survey"}</button></form>:null}{err&&<p>{err}</p>}</dialog></>
 }

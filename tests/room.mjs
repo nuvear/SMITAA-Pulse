@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_sessions.sql','utf8'))
 globalThis.env={PRESENTER_EMAIL:'host@test.invalid',DB:{prepare(q){let s=db.prepare(q);return {bind(...p){this.p=p;return this},first(k){let r=s.get(...this.p||[]);return k?r?.[k]:r},run(){return s.run(...this.p||[])},all(){return {results:s.all(...this.p||[])}}}}}}
-let src=readFileSync('app/shared.ts','utf8')+'\n'+readFileSync('app/api/route.ts','utf8').replace(/^import .*$/gm,'').replace('import.meta.env.DEV','false')
+let src=readFileSync('app/api/verification.ts','utf8')+'\n'+readFileSync('app/shared.ts','utf8')+'\n'+readFileSync('app/api/route.ts','utf8').replace(/^import .*$/gm,'').replace('import.meta.env.DEV','false')
 let {POST,first,second}=await import('data:text/javascript,'+encodeURIComponent(stripTypeScriptTypes(src)))
 const call=async(action,id,more={},host=true)=>(await POST(new Request('http://localhost/api',{method:'POST',headers:{'x-pulse':'1',...(host?{'oai-authenticated-user-email':env.PRESENTER_EMAIL}:{})},body:JSON.stringify({action,id,...more})}))).json()
 // Run with Node 22.13+ (use --experimental-strip-types on Node 22.13).

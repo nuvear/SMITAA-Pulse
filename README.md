@@ -33,3 +33,13 @@ Apply the initial migration once on a fresh local database. Apply later migratio
 - The GitHub hosting manifest uses a placeholder. Keep the existing project's real ID in its Sites checkout. Runtime data and secrets are managed separately.
 
 GitHub tracks the code history. Publishing a Sites release is a separate step. See [AGENTS.md](AGENTS.md) for the change workflow.
+
+## Admin workspace
+
+Visit /admin as the configured presenter. The dashboard filters sessions by state, opens the projector view, edits ready surveys, duplicates a survey and displays the permanent audience QR. Completed results have an aggregate CSV download.
+
+The hosting identity check always applies in production. The extra verification screen activates when both delivery services and both destinations are configured. Until then, access relies on the original presenter account alone. Check Account for the configuration status.
+
+Use private Sites environment settings for ADMIN_EMAIL, ADMIN_MOBILE (international format), RESEND_API_KEY, RESEND_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM. Use authorised senders. Never commit actual values. Redeploy after configuration. Both providers must accept the same code, which can be used once in the requesting browser. Codes expire after five minutes and five failed attempts. Resend is limited to once per minute. Successful verification lasts up to eight hours while the presenter remains signed in.
+
+For local testing, also apply drizzle/0001_admin_verification.sql using the D1 command above. Run node tests/room.mjs and node tests/admin.mjs with Node 24. Tests use temporary databases and mock delivery services.
