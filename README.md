@@ -46,3 +46,7 @@ Visit /admin as the configured presenter. The three tabs manage reusable surveys
 The hosting identity check always applies in production. The extra verification screen activates when both delivery services and both destinations are configured. When delivery is pending, setting a private four-digit ADMIN_TEST_PIN with both destination settings enables test mode after presenter sign-in. This mode never sends messages. Omit the test PIN and delivery configuration to use only the original presenter sign-in. Remove the test PIN before enabling real delivery. Check Account for the configuration status.
 
 Use private Sites environment settings for ADMIN_EMAIL, ADMIN_MOBILE (international format), RESEND_API_KEY, RESEND_FROM, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM. Use authorised senders. Never commit actual values. Redeploy after configuration. Both providers must accept the same code, which can be used once in the requesting browser. Codes expire after five minutes and five failed attempts. Resend is limited to once per minute. Successful verification lasts up to eight hours while the presenter remains signed in.
+
+## Version 9
+
+Presenters can export and permanently delete ended sessions in **Sessions → Past sessions**. See the [presenter guide](docs/PRESENTER.md#delete-past-sessions).

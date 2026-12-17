@@ -2,7 +2,7 @@
 
 [Open admin](https://smitaa-pulse.praba.chatgpt.site/admin) · [Open the audience page](https://smitaa-pulse.praba.chatgpt.site/?join=live)
 
-**For a different audience, create a new session.** There is no reset or delete step. A session is one teaching engagement. Each chapter has its own survey and its own count within that engagement.
+**For a different audience, create a new session.** You can keep past results or delete ended sessions separately. A session is one teaching engagement. Each chapter has its own survey and its own count within that engagement.
 
 ## What to do before class
 
@@ -53,3 +53,9 @@ These are self-reported outcomes. Compare like questions and check the response 
 | A chapter is missing | Check when the session was created. Surveys added later appear in the next session. |
 | Old results have no batch name | Select Earlier surveys. Pre-upgrade data has no reliable audience labels. |
 | The same chapter appears twice | Compare the survey titles and preview both versions. Distinct earlier definitions may share a chapter label. |
+
+## Delete past sessions
+
+In **Sessions → Past sessions**, select **Delete** beside one ended session or **Delete all practice sessions** for ended rehearsals. Close any open vote first. Check the listed names and dates. Use **Export results as CSV** for completed chapters and verify the download before continuing. The file contains totals and cannot restore votes.
+
+Type `DELETE` and select **Delete permanently**. Cancel to keep everything. Deletion removes the listed sessions, chapter runs and responses. The reusable questions, QR code, active session and ungrouped Earlier surveys stay intact.

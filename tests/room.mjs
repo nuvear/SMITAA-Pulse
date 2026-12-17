@@ -31,7 +31,7 @@ globalThis.env = {
           return k ? r?.[k] : r
         },
         run() {
-          return s.run(...(this.p || []))
+          const result = s.run(...(this.p || [])); return { ...result, meta: result }
         },
         all() {
           return { results: s.all(...(this.p || [])) }
@@ -205,3 +205,34 @@ assert.equal(after.surveys.length, 5)
 assert.equal(after.surveys.find(r=>r.id===third.template).data.title,"Edited in admin")
 assert.equal(after.list.find(r=>r.id===run.id).data.title,third.title)
 console.log("PASS: Chapters 3, 4 and 5 content, upgrade, voting and preserved edits")
+
+const removePast = (ids, scope = "single", confirm = "DELETE", host = true) =>
+  call("deletePast", null, { data: { ids, scope, confirm } }, host)
+const another = await begin("Extra rehearsal", true)
+assert.ok((await removePast([another.group])).error)
+const liveRun = (await reports()).list.find(r => r.audience === another.group)
+await call("start", liveRun.id)
+assert.ok((await removePast([a.group])).error)
+await call("close",liveRun.id)
+await call("end",another.group)
+assert.ok((await removePast([a.group],"single","DELETE",false)).login)
+assert.ok((await removePast([a.group],"single","")).error)
+assert.ok((await removePast([a.group,b.group])).error)
+assert.ok((await removePast([a.group,rehearsal.group],"practice")).error)
+assert.ok((await removePast([crypto.randomUUID(),rehearsal.group],"practice")).error)
+const prior = await reports()
+db.exec("CREATE TRIGGER block_delete BEFORE DELETE ON audiences BEGIN SELECT RAISE(ABORT,'test rollback'); END")
+await assert.rejects(removePast([a.group]), /test rollback/)
+db.exec("DROP TRIGGER block_delete")
+assert.deepEqual(await reports(),prior)
+assert.deepEqual(await removePast([another.group,rehearsal.group],"practice"),{deleted:2})
+assert.deepEqual((await reports()).list,after.list.filter(r=>!r.practice))
+assert.deepEqual(await removePast([a.group]),{deleted:1})
+assert.ok((await removePast([a.group])).error)
+const remaining = await reports()
+assert.deepEqual(remaining.groups.map(g=>g.id),[b.group])
+assert.deepEqual(remaining.surveys,after.surveys)
+assert.deepEqual(remaining.list,after.list.filter(r=>r.audience===b.group))
+assert.equal(db.prepare("SELECT count(*) AS n FROM votes WHERE session NOT IN (SELECT id FROM sessions)").get().n,0)
+assert.equal(db.prepare("SELECT count(*) AS n FROM sessions WHERE audience != ?").get(b.group).n,0)
+console.log("PASS: deletion scope, active and live protection, confirmation, owner, stale selection, rollback and survey preservation")

@@ -1010,3 +1010,13 @@ center a,
     padding: 0 10px;
   }
 }
+
+.admin .entry > button.removePast, .admin .toolbar button.removePast {
+  color: #a32630;
+  min-width: auto;
+}
+.reviewRemoval { display: grid; gap: 14px; }
+.reviewRemoval ul { margin: 0; padding-left: 22px; max-height: 22vh; overflow: auto; overflow-wrap: anywhere; }
+.reviewRemoval input { display: block; width: 100%; margin-top: 6px; }
+.reviewRemoval button.destroyPast { background: #a32630; color: white; border: 0; }
+.reviewRemoval button:disabled, button.removePast:disabled { opacity: .5; cursor: not-allowed; }

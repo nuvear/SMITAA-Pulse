@@ -109,6 +109,32 @@ export async function POST(req: Request) {
     }
     return send({ list, groups, surveys: surveys.map((r) => ({ ...r, data: JSON.parse(r.data) })) })
   }
+  if (action === "deletePast") {
+    const ids = data?.ids
+    const practiceOnly = data?.scope === "practice"
+    if (data?.confirm !== "DELETE" || !Array.isArray(ids) || !ids.length ||
+        !ids.every((v: unknown) => typeof v === "string" && v.length === 36) ||
+        new Set(ids).size !== ids.length ||
+        (!practiceOnly && (data.scope !== "single" || ids.length !== 1)))
+      return send({ error: "Confirm the selection before deleting." }, 400)
+
+    // D1 batches run transactionally. The guard uses only immutable target
+    // metadata and live state, so it stays identical until the last statement.
+    const target = `SELECT id FROM audiences WHERE ended IS NOT NULL
+      AND (? = 0 OR practice = 1) AND id IN (SELECT value FROM json_each(?))`
+    const guard = `(SELECT count(*) FROM (${target})) = ?
+      AND NOT EXISTS (SELECT 1 FROM sessions WHERE state='live')`
+    const args = [practiceOnly ? 1 : 0, JSON.stringify(ids)]
+    const remove = (query: string) => sql(query + " AND " + guard, ...args, ...args, ids.length)
+    const batch = await db.batch([
+      remove(`DELETE FROM votes WHERE session IN (SELECT id FROM sessions WHERE audience IN (${target}))`),
+      remove(`DELETE FROM sessions WHERE audience IN (${target})`),
+      remove(`DELETE FROM audiences WHERE id IN (${target})`),
+    ])
+    if (batch[2].meta.changes !== ids.length)
+      return send({ error: "Voting is open or the selection changed. Refresh Past sessions and try again." }, 409)
+    return send({ deleted: ids.length })
+  }
   if (action === "begin") {
     const day = String(data?.day || "")
     if (

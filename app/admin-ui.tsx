@@ -239,6 +239,9 @@ export function Dashboard({
     [group, pick] = useState(""),
     [chapter, choose] = useState(""),
     [preview, view] = useState<any>()
+  const [removal, selectRemoval] = useState<{groups: any[], rows: any[], scope: string}>()
+  const [confirmation, confirmText] = useState("")
+  const [notice, notify] = useState("")
   const [revision, refresh] = useState(0)
   const [sec, status] = useState<any>()
   useEffect(() => {
@@ -282,14 +285,39 @@ export function Dashboard({
     choose("")
     change(next)
   }
+  async function reviewRemoval(targets: any[], scope: "single" | "practice") {
+    fail("")
+    notify("")
+    lock(true)
+    try {
+      const h = await request("history", { results: true })
+      if (h.verify || h.login) return location.reload()
+      const ids = new Set(targets.map(g => g.id))
+      const selected = h.groups.filter((g: any) => ids.has(g.id) && g.ended !== null && (scope === "single" || g.practice))
+      if (selected.length !== ids.size || h.list.some((r: any) => r.state === "live"))
+        throw Error("Voting is open or the selection changed. Refresh and try again.")
+      const rows = h.list.filter((r: any) => ids.has(r.audience) && r.state === "closed")
+      selectRemoval({ groups: selected, rows, scope })
+      confirmText("")
+      popup(scope === "practice" ? "Delete practice sessions?" : "Delete session?")
+    } catch (e: any) { fail(e.message) }
+    finally { lock(false) }
+  }
   async function submit(action: string, id?: string) {
     lock(true)
     fail("")
     try {
-      const r = await request(action, { name, day, practice }, id)
+      const r = await request(action, action === "deletePast" ? {
+        ids: removal?.groups.map(g => g.id), scope: removal?.scope, confirm: confirmation,
+      } : { name, day, practice }, id)
       if (r.login || r.verify) {
         location.reload()
         return
+      }
+      if (r.deleted) {
+        notify(r.deleted === 1 ? "1 session deleted." : r.deleted + " sessions deleted.")
+        selectRemoval(undefined)
+        confirmText("")
       }
       popup("")
       setName("")
@@ -307,6 +335,7 @@ export function Dashboard({
   const live = list.find((r) => r.state === "live")
   const runs = list.filter((r) => (active ? r.audience === active.id : r.state === "live")).sort(sortChapters)
   const archived = groups.filter((g) => g.ended !== null)
+  const practices = archived.filter(g => g.practice)
   const closed = list.filter((r) => r.state === "closed")
   const available = closed.filter((r) =>
     group === "practice"
@@ -508,7 +537,11 @@ export function Dashboard({
           )}
           <div className="toolbar">
             <h2>Past sessions</h2>
+            {practices.length > 0 && <button className="removePast" disabled={busy || !!live}
+              onClick={() => reviewRemoval(practices, "practice")}>Delete all practice sessions ({practices.length})</button>}
           </div>
+          {live && archived.length > 0 && <p>Close voting to enable deletion.</p>}
+          {notice && <p role="status">{notice}</p>}
           <article className="registry">
             {archived.map((g) => (
               <div className="entry" key={g.id}>
@@ -521,6 +554,8 @@ export function Dashboard({
                   </p>
                 </div>
                 <button onClick={() => report(g.id)}>Results</button>
+                <button className="removePast" disabled={busy || !!live} aria-label={"Delete " + g.name + " on " + g.day}
+                  onClick={() => reviewRemoval([g], "single")}>Delete</button>
               </div>
             ))}
             {closed.some((r) => !r.audience) ? (
@@ -614,7 +649,22 @@ export function Dashboard({
             Cancel
           </button>
         </div>
-        {panel === "New session" ? (
+        {panel.startsWith("Delete ") && removal ? (
+          <div className="reviewRemoval">
+            <p>This permanently deletes the listed sessions, their chapter runs and all responses. Your reusable surveys stay available. This cannot be undone.</p>
+            <ul>{removal.groups.map(g => <li key={g.id}><strong>{g.name}</strong> · {g.day} {badge(g)}</li>)}</ul>
+            {removal.rows.length ? <>
+              <button disabled={busy} onClick={() => exportResults(removal.rows)}><Download size={16}/> Export results as CSV</button>
+              <p>Save the totals before deleting. The CSV cannot restore individual responses.</p>
+            </> : <p>No completed surveys to export.</p>}
+            <label>Type <strong>DELETE</strong> to confirm
+              <input value={confirmation} autoComplete="off" spellCheck={false}
+                onChange={e => confirmText(e.target.value)} disabled={busy}/>
+            </label>
+            <button className="destroyPast" disabled={busy || !!live || confirmation !== "DELETE"}
+              onClick={() => submit("deletePast")}>Delete permanently ({removal.groups.length})</button>
+          </div>
+        ) : panel === "New session" ? (
           <form
             onSubmit={(e) => {
               e.preventDefault()
